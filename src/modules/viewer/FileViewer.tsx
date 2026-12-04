@@ -2,21 +2,38 @@ import { useCallback, useEffect, useState } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { FileUnknownIcon, Loading03Icon } from "@hugeicons/core-free-icons";
 import { localFileUrl } from "@/lib/ipc";
-import { extname, isMarkdownPath } from "@/lib/path";
+import { isMarkdownPath } from "@/lib/path";
 import { useCommand } from "@/modules/commands/useCommand";
 import { useTabs, type Tab } from "@/modules/tabs/store";
 import { CodeView } from "./CodeView";
+import { ConvertedViewer, DocxViewer, MediaViewer, PdfViewer, PptxViewer, TableViewer } from "./DocumentViewers";
+import { fileKind } from "./kinds";
 import { useFile } from "./content";
 import { MarkdownView } from "./MarkdownView";
 import { useViewport } from "./useViewport";
 import { ViewerToolbar } from "./ViewerToolbar";
 
-const IMAGE = new Set(["png", "jpg", "jpeg", "gif", "webp", "svg", "bmp", "ico", "avif"]);
-
 export function FileViewer({ tab, path }: { tab: Tab; path: string }) {
-  const ext = extname(path);
-  if (IMAGE.has(ext)) return <ImageViewer tab={tab} path={path} />;
-  return <TextViewer tab={tab} path={path} />;
+  const kind = fileKind(path);
+  switch (kind) {
+    case "image":
+      return <ImageViewer tab={tab} path={path} />;
+    case "pdf":
+      return <PdfViewer tab={tab} path={path} />;
+    case "pptx":
+      return <PptxViewer tab={tab} path={path} />;
+    case "docx":
+      return <DocxViewer tab={tab} path={path} />;
+    case "office":
+      return <ConvertedViewer tab={tab} path={path} />;
+    case "table":
+      return <TableViewer tab={tab} path={path} />;
+    case "video":
+    case "audio":
+      return <MediaViewer tab={tab} path={path} kind={kind} />;
+    default:
+      return <TextViewer tab={tab} path={path} />;
+  }
 }
 
 function TextViewer({ tab, path }: { tab: Tab; path: string }) {

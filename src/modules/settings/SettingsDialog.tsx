@@ -11,7 +11,7 @@ import {
   Hold04Icon,
   TextIcon,
 } from "@hugeicons/core-free-icons";
-import { BUILTIN_THEMES, useTheme } from "@nexis/design";
+import { BUILTIN_THEMES, InterfaceSizeControl, useTheme } from "@nexis/design";
 import { cn } from "@/lib/utils";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -155,6 +155,10 @@ function Appearance() {
           </SelectContent>
         </Select>
       </Field>
+      <div className="flex flex-col gap-2 border-b border-border/50 py-3 last:border-0">
+        <div className="text-sm">Interface size</div>
+        <InterfaceSizeControl />
+      </div>
     </>
   );
 }
