@@ -1,6 +1,6 @@
 [package]
 name = "nexis-lens"
-version = "0.1.0"
+version = "0.2.0"
 description = "Gesture-augmented code, diff and documentation viewer for presenting."
 authors = ["Ryan Wetzstein"]
 license = "Apache-2.0"
