@@ -43,7 +43,7 @@ export const ipc = {
   convertToPdf: (path: string) =>
     IN_TAURI
       ? invoke<string>("convert_to_pdf", { path })
-      : Promise.reject("Converting this format needs LibreOffice and the desktop app."),
+      : Promise.reject("Needs LibreOffice"),
   repoInfo: (path: string) =>
     IN_TAURI ? invoke<RepoInfo | null>("git_repo_info", { path }) : demo.repoInfo(path),
   changes: (root: string) =>
@@ -55,6 +55,27 @@ export const ipc = {
   show: (root: string, rev: string, context?: number) =>
     IN_TAURI ? invoke<string>("git_show", { root, rev, context }) : demo.show(root, rev),
 };
+
+/**
+ * Save a gesture session recording. In the desktop app it goes to the app's
+ * data folder (…/app.nexis.lens/gesture-recordings/); in a browser it downloads.
+ * Resolves to where it went.
+ */
+export async function saveGestureRecording(name: string, json: string): Promise<string> {
+  if (IN_TAURI) return invoke<string>("save_gesture_recording", { name, json });
+  const url = URL.createObjectURL(new Blob([json], { type: "application/json" }));
+  const a = Object.assign(document.createElement("a"), { href: url, download: `${name}.json` });
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  return `Downloads/${name}.json`;
+}
+
+/** Show a saved file in Finder / Explorer. */
+export async function revealPath(path: string): Promise<void> {
+  if (!IN_TAURI) return;
+  const { revealItemInDir } = await import("@tauri-apps/plugin-opener");
+  await revealItemInDir(path);
+}
 
 /** Folder picker. Returns null when cancelled or outside Tauri. */
 export async function pickFolder(): Promise<string | null> {

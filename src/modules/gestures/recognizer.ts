@@ -14,9 +14,17 @@
 import type { Direction, GestureEvent, Point } from "./types";
 
 export type Landmark = { x: number; y: number; z: number };
-export type HandInput = { landmarks: Landmark[]; handedness: string; score: number };
+export type HandInput = {
+  landmarks: Landmark[];
+  handedness: string;
+  score: number;
+  /** MediaPipe world landmarks: metres, hand-centred, so not foreshortened by hand angle. */
+  world?: Landmark[];
+  /** MediaPipe's canned-gesture label for this hand (Closed_Fist, Victory, …). */
+  gesture?: { name: string; score: number };
+};
 
-export type HandPose = "open" | "fist" | "point" | "pinch" | "other";
+export type HandPose = "open" | "fist" | "point" | "pinch" | "peace" | "thumbs-up" | "thumbs-down" | "love" | "other";
 
 export type TrackedHand = {
   id: string;
@@ -48,7 +56,7 @@ export type RecognizerConfig = {
 export type RecognizerOutput = { hands: TrackedHand[]; events: GestureEvent[] };
 
 // Landmark indices (MediaPipe hand topology).
-const WRIST = 0, THUMB_IP = 3, THUMB_TIP = 4, INDEX_MCP = 5, INDEX_PIP = 6, INDEX_TIP = 8;
+const WRIST = 0, THUMB_MCP = 2, THUMB_IP = 3, THUMB_TIP = 4, INDEX_MCP = 5, INDEX_PIP = 6, INDEX_TIP = 8;
 const MIDDLE_MCP = 9, MIDDLE_PIP = 10, MIDDLE_TIP = 12, RING_MCP = 13, RING_PIP = 14, RING_TIP = 16;
 const PINKY_MCP = 17, PINKY_PIP = 18, PINKY_TIP = 20;
 
@@ -63,8 +71,11 @@ export const FINGERTIPS = [THUMB_TIP, INDEX_TIP, MIDDLE_TIP, RING_TIP, PINKY_TIP
 
 // Tuning. Ratios are relative to palm size (wrist → middle MCP).
 const PINCH_CLOSED = 0.28;
-const PINCH_OPEN = 0.4;
+/** Release threshold. Close to PINCH_CLOSED so relaxing the fingers ends a drag. */
+const PINCH_OPEN = 0.34;
 const CLICK_MAX_MS = 420;
+/** A pinch-click must stay put (framing-box units); a quick drag is not a click. */
+const CLICK_MAX_TRAVEL = 0.05;
 const HOLD_STILL_SPEED = 0.18;
 const SWIPE_SPEED = 0.9;
 const SWIPE_MIN_TRAVEL = 0.1;
@@ -78,8 +89,26 @@ const SPREAD_MIN_GROWTH = 0.18;
 const MOVE_DEADZONE = 0.0025;
 const ZOOM_DEADZONE = 0.012;
 const LOST_AFTER_MS = 250;
-const GRAB_WINDOW_MS = 600;
+const GRAB_WINDOW_MS = 900;
 const BOTH_PALMS_HOLD_MS = 500;
+/** A new pinch moves nothing for this long, while the fingers finish closing. */
+const DRAG_SETTLE_MS = 80;
+/** Peace sign and thumbs-up fire once after being held this long. */
+const SIGN_HOLD_MS = 300;
+/** MediaPipe's canned gesture label is trusted above this score. */
+const CANNED_MIN_SCORE = 0.55;
+/** Two-hand zoom starts measuring this long after both pinches close. */
+const TWO_PINCH_SETTLE_MS = 120;
+/** Largest zoom step one frame may produce (a tracking glitch, not a hand). */
+const MAX_ZOOM_STEP = 1.12;
+/** A new pose must be seen this many frames in a row before it counts. */
+const POSE_CONFIRM_FRAMES = 2;
+/** A hand within this distance (frame widths) of a known hand is that hand. */
+const MATCH_RADIUS = 0.2;
+// One Euro filter on the palm centre: smooths jitter at rest, follows fast moves.
+const EURO_MIN_CUTOFF = 1.2;
+const EURO_BETA = 8;
+const EURO_D_CUTOFF = 1;
 
 type Sample = { t: number; x: number; y: number };
 
@@ -88,19 +117,32 @@ type Track = {
   lastSeen: number;
   pose: HandPose;
   poseSince: number;
+  /** A pose seen but not yet confirmed (see POSE_CONFIRM_FRAMES). */
+  candidate: HandPose | null;
+  candidateFrames: number;
+  filter: EuroState | null;
+  /** Last filtered palm centre, used to match hands across frames. */
+  lastPalm: Point | null;
   history: Sample[];
   palm: Point | null;
   still: number | null;
   armed: boolean;
   lastSwipe: number;
   fistFired: boolean;
+  /** A held sign (peace, thumbs-up) already fired during this hold. */
+  signFired: boolean;
   openFacing: { sign: 1 | -1; t: number } | null;
   lastFlip: number;
   pinchClosedAt: number | null;
+  /** Palm position when the pinch closed, to tell a click from a quick drag. */
+  pinchFrom: Point | null;
   pinchClosed: boolean;
   zoomRatio: number | null;
   /** Thumb and index held together (with hysteresis), tracked for every hand. */
   held: boolean;
+  /** When the current pinch started, and its stroke number. */
+  heldSince: number;
+  stroke: number;
   /** Last time this hand was open — a fist soon after is a grab. */
   lastOpen: number;
 };
@@ -115,6 +157,8 @@ export class GestureRecognizer {
   private bothStill: number | null = null;
   private bothFired = false;
   private twoPinch: number | null = null;
+  private twoPinchSince: number | null = null;
+  private strokes = 0;
 
   reset() {
     this.tracks.clear();
@@ -123,36 +167,58 @@ export class GestureRecognizer {
     this.bothStill = null;
     this.bothFired = false;
     this.twoPinch = null;
+    this.twoPinchSince = null;
   }
 
   update(input: HandInput[], t: number, cfg: RecognizerConfig): RecognizerOutput {
     const events: GestureEvent[] = [];
-    const ids = assignIds(input);
+    // Forget hands that left the frame before matching, so a lost id can be reused.
+    for (const [id, tr] of this.tracks) if (t - tr.lastSeen > LOST_AFTER_MS) this.tracks.delete(id);
+
+    const prepared = input.map((hand) => {
+      const points = hand.landmarks.map((l) => ({ x: cfg.mirror ? 1 - l.x : l.x, y: l.y }));
+      return { hand, points, rawPalm: palmCentre(points) };
+    });
+    const ids = this.assignIds(prepared, cfg.aspect);
     const hands: TrackedHand[] = [];
     const seen: Array<{ track: Track; hand: TrackedHand; geo: Geometry; palm: Point }> = [];
 
-    for (const [i, hand] of input.entries()) {
+    for (const [i, { hand, points, rawPalm }] of prepared.entries()) {
       const id = ids[i];
-      const points = hand.landmarks.map((l) => ({ x: cfg.mirror ? 1 - l.x : l.x, y: l.y }));
       // Square space for geometry: x scaled by aspect.
       const sq = points.map((p) => ({ x: p.x * cfg.aspect, y: p.y }));
       const geo = measure(sq);
+      // Thumb–index distance in 3D when MediaPipe gives world landmarks: a
+      // thumb resting on a curled index looks pinched in 2D, but not in 3D.
+      if (hand.world?.length === 21) geo.pinchRatio = pinchRatio3d(hand.world);
 
       let track = this.tracks.get(id);
-      if (!track || t - track.lastSeen > LOST_AFTER_MS) {
+      const fresh = !track;
+      if (!track) {
         track = newTrack(id, t);
         this.tracks.set(id, track);
       }
       track.lastSeen = t;
-      const pose = classify(geo, track.pinchClosed);
+      const raw = classify(geo, track.pinchClosed, hand.gesture);
+      const pose = fresh ? raw : confirmPose(track, raw);
       if (pose !== track.pose) {
         track.pose = pose;
         track.poseSince = t;
       }
       if (pose === "open") track.lastOpen = t;
-      track.held = track.held ? geo.pinchRatio <= PINCH_OPEN : geo.pinchRatio < PINCH_CLOSED && pose !== "fist";
+      // A fist is the neutral "clutch": it never holds a pinch, so the hand can
+      // move back without dragging.
+      const wasHeld = track.held;
+      track.held =
+        raw === "fist" ? false : track.held ? geo.pinchRatio <= PINCH_OPEN : geo.pinchRatio < PINCH_CLOSED;
+      if (track.held && !wasHeld) {
+        track.heldSince = t;
+        track.stroke = ++this.strokes;
+      }
 
-      const palm = palmCentre(points);
+      track.filter = euro(track.filter, rawPalm, t);
+      const palm = { x: track.filter.x, y: track.filter.y };
+      track.lastPalm = palm;
       track.history.push({ t, x: palm.x, y: palm.y });
       while (track.history.length > 2 && t - track.history[0].t > 400) track.history.shift();
       const velocity = velocityOf(track.history, t);
@@ -175,9 +241,6 @@ export class GestureRecognizer {
       seen.push({ track, hand: tracked, geo, palm });
     }
 
-    // Forget hands that left the frame.
-    for (const [id, tr] of this.tracks) if (t - tr.lastSeen > LOST_AFTER_MS) this.tracks.delete(id);
-
     // Single-hand gestures follow one hand so two hands never double-fire.
     if (!hands.some((h) => h.id === this.primaryId)) {
       this.primaryId = hands.length ? [...hands].sort((a, b) => b.score - a.score)[0].id : null;
@@ -195,6 +258,39 @@ export class GestureRecognizer {
 
     const confidence = primary?.score ?? 0;
     return { hands, events: events.map((e) => ({ ...e, confidence: e.confidence || confidence })) };
+  }
+
+  /**
+   * Stable ids across frames. Each hand keeps the id of the nearest known hand,
+   * so MediaPipe swapping its Left/Right label (common when a hand turns over)
+   * does not reset that hand's gestures. New hands are named by their label.
+   */
+  private assignIds(prepared: Array<{ hand: HandInput; rawPalm: Point }>, aspect: number): string[] {
+    const ids: Array<string | null> = prepared.map(() => null);
+    const free = new Set(this.tracks.keys());
+    const pairs: Array<{ i: number; id: string; d: number }> = [];
+    prepared.forEach(({ rawPalm }, i) => {
+      for (const [id, tr] of this.tracks) {
+        if (!tr.lastPalm) continue;
+        const d = Math.hypot((rawPalm.x - tr.lastPalm.x) * aspect, rawPalm.y - tr.lastPalm.y);
+        if (d < MATCH_RADIUS) pairs.push({ i, id, d });
+      }
+    });
+    for (const { i, id } of pairs.sort((a, b) => a.d - b.d)) {
+      if (ids[i] === null && free.has(id)) {
+        ids[i] = id;
+        free.delete(id);
+      }
+    }
+    const taken = new Set([...this.tracks.keys()]);
+    return ids.map((id, i) => {
+      if (id) return id;
+      const label = prepared[i].hand.handedness;
+      let name = label;
+      for (let n = 1; taken.has(name); n++) name = `${label}-${n}`;
+      taken.add(name);
+      return name;
+    });
   }
 
   private singleHand(
@@ -242,10 +338,10 @@ export class GestureRecognizer {
     }
 
     // Pinch held while the hand moves → drag (scroll or move a highlight).
-    if (track.held && !twoHandPinch && track.palm) {
+    if (track.held && !twoHandPinch && track.palm && t - track.heldSince >= DRAG_SETTLE_MS) {
       const dx = (palm.x - track.palm.x) / f.w;
       const dy = (palm.y - track.palm.y) / f.h;
-      if (Math.hypot(dx, dy) > MOVE_DEADZONE) events.push({ type: "pinch-drag", dx, dy, ...meta });
+      if (Math.hypot(dx, dy) > MOVE_DEADZONE) events.push({ type: "pinch-drag", dx, dy, stroke: track.stroke, ...meta });
     }
 
     // Fist, held briefly → once. Closing from an open hand is a grab instead.
@@ -256,6 +352,16 @@ export class GestureRecognizer {
         events.push({ type: grab ? "grab" : "fist", ...meta });
       }
     } else track.fistFired = false;
+
+    // Static signs, held briefly → once per hold. Distinct shapes, so they are
+    // easy to tell apart from pinch and from talking with the hands.
+    // 🤟 arms, as a quicker alternative to holding an open palm still.
+    if (hand.pose === "peace" || hand.pose === "thumbs-up" || hand.pose === "thumbs-down" || hand.pose === "love") {
+      if (!track.signFired && t - track.poseSince >= SIGN_HOLD_MS) {
+        track.signFired = true;
+        events.push({ type: hand.pose === "love" ? "arm" : hand.pose, ...meta });
+      }
+    } else track.signFired = false;
 
     // Palm flip: open hand seen facing one way, then the other, quickly.
     if (hand.pose === "open" && Math.abs(geo.normal) > 0.15) {
@@ -273,10 +379,14 @@ export class GestureRecognizer {
     if (!track.pinchClosed && ratio < PINCH_CLOSED && hand.pose !== "fist") {
       track.pinchClosed = true;
       track.pinchClosedAt = t;
-    } else if (track.pinchClosed && ratio > PINCH_OPEN) {
+      track.pinchFrom = palm;
+    } else if (track.pinchClosed && (ratio > PINCH_OPEN || hand.pose === "fist")) {
       track.pinchClosed = false;
-      if (track.pinchClosedAt !== null && t - track.pinchClosedAt < CLICK_MAX_MS) events.push({ type: "select", ...meta });
+      const from = track.pinchFrom;
+      const still = !from || Math.hypot((palm.x - from.x) / f.w, (palm.y - from.y) / f.h) < CLICK_MAX_TRAVEL;
+      if (track.pinchClosedAt !== null && t - track.pinchClosedAt < CLICK_MAX_MS && still) events.push({ type: "select", ...meta });
       track.pinchClosedAt = null;
+      track.pinchFrom = null;
     }
     if (hand.pose === "pinch" && !track.pinchClosed) {
       if (track.zoomRatio !== null) {
@@ -294,7 +404,7 @@ export class GestureRecognizer {
 
   /** Returns whether both hands are pinching (a two-hand zoom is in progress). */
   private twoHands(
-    seen: Array<{ track: Track; hand: TrackedHand }>,
+    seen: Array<{ track: Track; hand: TrackedHand; palm: Point }>,
     t: number,
     cfg: RecognizerConfig,
     events: GestureEvent[],
@@ -304,6 +414,7 @@ export class GestureRecognizer {
       this.bothStill = null;
       this.bothFired = false;
       this.twoPinch = null;
+      this.twoPinchSince = null;
       return false;
     }
     const [a, b] = seen.map((s) => s.hand);
@@ -323,14 +434,17 @@ export class GestureRecognizer {
     }
 
     // Both hands pinching → zoom by the change in distance between the pinches.
+    // Measured between the smoothed palm centres, not the fingertips: fingertips
+    // jitter, and they move while a pinch is still forming.
     const pinching = ta.held && tb.held;
     if (pinching) {
-      const pa = pinchPoint(a.points);
-      const pb = pinchPoint(b.points);
-      const d = Math.max(1e-6, dist(pa, pb));
-      if (this.twoPinch === null) this.twoPinch = d;
+      this.twoPinchSince ??= t;
+      const [pa, pb] = seen.map((s) => s.palm);
+      const d = Math.max(1e-6, Math.hypot((pa.x - pb.x) * cfg.aspect, pa.y - pb.y));
+      if (t - this.twoPinchSince < TWO_PINCH_SETTLE_MS) this.twoPinch = null;
+      else if (this.twoPinch === null) this.twoPinch = d;
       else {
-        const scale = d / this.twoPinch;
+        const scale = Math.min(MAX_ZOOM_STEP, Math.max(1 / MAX_ZOOM_STEP, d / this.twoPinch));
         if (Math.abs(scale - 1) > ZOOM_DEADZONE) {
           const f = cfg.framing;
           const mid = { x: (pa.x + pb.x) / 2, y: (pa.y + pb.y) / 2 };
@@ -338,7 +452,10 @@ export class GestureRecognizer {
           this.twoPinch = d;
         }
       }
-    } else this.twoPinch = null;
+    } else {
+      this.twoPinch = null;
+      this.twoPinchSince = null;
+    }
 
     const d = dist(palmCentre(a.points), palmCentre(b.points));
     this.spread.push({ t, x: d, y: 0 });
@@ -359,30 +476,62 @@ function newTrack(id: string, t: number): Track {
     lastSeen: t,
     pose: "other",
     poseSince: t,
+    candidate: null,
+    candidateFrames: 0,
+    filter: null,
+    lastPalm: null,
     history: [],
     palm: null,
     still: null,
     armed: false,
     lastSwipe: -Infinity,
     fistFired: false,
+    signFired: false,
     openFacing: null,
     lastFlip: -Infinity,
     pinchClosedAt: null,
+    pinchFrom: null,
     pinchClosed: false,
     zoomRatio: null,
     held: false,
+    heldSince: 0,
+    stroke: 0,
     lastOpen: -Infinity,
   };
 }
 
-/** Stable ids across frames: MediaPipe's handedness label, de-duplicated. */
-function assignIds(input: HandInput[]): string[] {
-  const seen = new Map<string, number>();
-  return input.map((h) => {
-    const n = seen.get(h.handedness) ?? 0;
-    seen.set(h.handedness, n + 1);
-    return n ? `${h.handedness}-${n}` : h.handedness;
-  });
+/** Commit a new pose only once it has been seen POSE_CONFIRM_FRAMES in a row. */
+function confirmPose(track: Track, raw: HandPose): HandPose {
+  if (raw === track.pose) {
+    track.candidate = null;
+    track.candidateFrames = 0;
+    return raw;
+  }
+  if (raw === track.candidate) track.candidateFrames++;
+  else {
+    track.candidate = raw;
+    track.candidateFrames = 1;
+  }
+  if (track.candidateFrames >= POSE_CONFIRM_FRAMES) {
+    track.candidate = null;
+    track.candidateFrames = 0;
+    return raw;
+  }
+  return track.pose;
+}
+
+type EuroState = { t: number; x: number; y: number; dx: number; dy: number };
+
+/** One Euro filter step (Casiez et al., CHI 2012) for a 2D point. */
+function euro(prev: EuroState | null, p: Point, t: number): EuroState {
+  if (!prev || t <= prev.t) return { t, x: p.x, y: p.y, dx: 0, dy: 0 };
+  const dt = (t - prev.t) / 1000;
+  const alpha = (cutoff: number) => 1 / (1 + 1 / (2 * Math.PI * cutoff * dt));
+  const ad = alpha(EURO_D_CUTOFF);
+  const dx = prev.dx + ad * ((p.x - prev.x) / dt - prev.dx);
+  const dy = prev.dy + ad * ((p.y - prev.y) / dt - prev.dy);
+  const a = alpha(EURO_MIN_CUTOFF + EURO_BETA * Math.hypot(dx, dy));
+  return { t, x: prev.x + a * (p.x - prev.x), y: prev.y + a * (p.y - prev.y), dx, dy };
 }
 
 type Geometry = {
@@ -392,7 +541,14 @@ type Geometry = {
   facing: 1 | -1;
   indexReach: number;
   thumbOut: boolean;
+  /** Thumb extended and pointing up, well above the knuckles. */
+  thumbUp: boolean;
 };
+
+function pinchRatio3d(w: Landmark[]): number {
+  const d3 = (a: Landmark, b: Landmark) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+  return d3(w[THUMB_TIP], w[INDEX_TIP]) / Math.max(1e-6, d3(w[WRIST], w[MIDDLE_MCP]));
+}
 
 function measure(p: Point[]): Geometry {
   const scale = Math.max(1e-6, dist(p[WRIST], p[MIDDLE_MCP]));
@@ -403,7 +559,15 @@ function measure(p: Point[]): Geometry {
   const u = { x: p[INDEX_MCP].x - p[WRIST].x, y: p[INDEX_MCP].y - p[WRIST].y };
   const v = { x: p[PINKY_MCP].x - p[WRIST].x, y: p[PINKY_MCP].y - p[WRIST].y };
   const normal = (u.x * v.y - u.y * v.x) / (scale * scale);
+  const thumbVec = { x: p[THUMB_TIP].x - p[THUMB_MCP].x, y: p[THUMB_TIP].y - p[THUMB_MCP].y };
+  const knuckleTop = Math.min(p[INDEX_MCP].y, p[MIDDLE_MCP].y);
+  const thumbUp =
+    thumbVec.y < 0 &&
+    Math.abs(thumbVec.y) > Math.abs(thumbVec.x) * 1.5 &&
+    (knuckleTop - p[THUMB_TIP].y) / scale > 0.35 &&
+    dist(p[THUMB_TIP], p[INDEX_PIP]) / scale > 0.6;
   return {
+    thumbUp,
     extended: [thumbOut, out(INDEX_TIP, INDEX_PIP), out(MIDDLE_TIP, MIDDLE_PIP), out(RING_TIP, RING_PIP), out(PINKY_TIP, PINKY_PIP)],
     pinchRatio: dist(p[THUMB_TIP], p[INDEX_TIP]) / scale,
     normal,
@@ -413,19 +577,41 @@ function measure(p: Point[]): Geometry {
   };
 }
 
-function classify(g: Geometry, pinchClosed: boolean): HandPose {
+/** MediaPipe canned labels that name a distinct sign: they win over pinch. */
+const SIGN_LABELS: Record<string, HandPose> = {
+  Victory: "peace",
+  Thumb_Up: "thumbs-up",
+  Thumb_Down: "thumbs-down",
+  ILoveYou: "love",
+  Open_Palm: "open",
+};
+
+function classify(g: Geometry, pinchClosed: boolean, label?: { name: string; score: number }): HandPose {
+  const pinched = pinchClosed || g.pinchRatio < PINCH_CLOSED;
+  if (label && label.score >= CANNED_MIN_SCORE) {
+    const sign = SIGN_LABELS[label.name];
+    if (sign) return sign;
+    // MediaPipe has no pinch class; a pinching hand often reads as a fist or a
+    // pointing finger, so thumb–index contact overrides those two.
+    if (pinched) return "pinch";
+    if (label.name === "Closed_Fist") return "fist";
+    if (label.name === "Pointing_Up") return "point";
+  }
+  return classifyGeometry(g, pinchClosed);
+}
+
+/** Fallback when there is no confident label (and for older recordings). */
+function classifyGeometry(g: Geometry, pinchClosed: boolean): HandPose {
   const [, index, middle, ring, pinky] = g.extended;
   const others = [middle, ring, pinky].filter(Boolean).length;
   const up = [index, middle, ring, pinky].filter(Boolean).length;
+  if (up === 0 && g.thumbUp) return "thumbs-up";
   if (up === 0 && g.indexReach < 1.15) return "fist";
   if (pinchClosed || g.pinchRatio < PINCH_CLOSED) return "pinch";
   if (up >= 4) return "open";
+  if (index && middle && !ring && !pinky) return "peace";
   if (others === 0 && (index || g.indexReach > 1.2)) return g.thumbOut ? "pinch" : "point";
   return "other";
-}
-
-function pinchPoint(p: Point[]): Point {
-  return { x: (p[THUMB_TIP].x + p[INDEX_TIP].x) / 2, y: (p[THUMB_TIP].y + p[INDEX_TIP].y) / 2 };
 }
 
 function palmCentre(p: Point[]): Point {

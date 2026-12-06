@@ -35,7 +35,7 @@ export function ChangesPanel() {
 
   if (!ws) return null;
   if (!repo)
-    return <p className="px-4 py-3 text-xs text-muted-foreground">This folder is not inside a git repository.</p>;
+    return <p className="px-4 py-3 text-xs text-muted-foreground">Not a git repository</p>;
 
   const { staged, unstaged } = splitChanges(changes);
   const root = repo.root;
@@ -44,7 +44,7 @@ export function ChangesPanel() {
     <div className="space-y-4 py-2 text-[13px]">
       <Section title="Working tree" count={changes.length}>
         {changes.length === 0 ? (
-          <p className="px-3 py-1 text-xs text-muted-foreground">Clean — nothing to review.</p>
+          <p className="px-3 py-1 text-xs text-muted-foreground">No changes</p>
         ) : (
           <>
             {unstaged.length > 0 && (

@@ -14,7 +14,7 @@ export async function listCameras(): Promise<MediaDeviceInfo[]> {
 export async function openCamera(
   cfg: Pick<GestureConfig, "cameraId" | "resolution" | "targetFps">,
 ): Promise<MediaStream> {
-  if (!navigator.mediaDevices?.getUserMedia) throw new Error("Camera access is not available in this webview.");
+  if (!navigator.mediaDevices?.getUserMedia) throw new Error("Camera unavailable");
   const { width, height } = RESOLUTIONS[cfg.resolution];
   return navigator.mediaDevices.getUserMedia({
     audio: false,
@@ -33,9 +33,26 @@ export function stopStream(stream: MediaStream | null | undefined) {
 
 export function cameraErrorText(e: unknown): string {
   if (e instanceof DOMException) {
-    if (e.name === "NotAllowedError") return "Camera permission was denied.";
-    if (e.name === "NotFoundError" || e.name === "OverconstrainedError") return "No matching camera was found.";
-    if (e.name === "NotReadableError") return "The camera is in use by another application.";
+    if (e.name === "NotAllowedError") return "Camera permission denied";
+    if (e.name === "NotFoundError" || e.name === "OverconstrainedError") return "Camera not found";
+    if (e.name === "NotReadableError") return "Camera in use";
   }
   return e instanceof Error ? e.message : String(e);
+}
+
+// The live gesture-mode stream, shared so the sidebar camera preview can show
+// the same frames the recogniser reads (no second getUserMedia).
+type StreamListener = (s: MediaStream | null) => void;
+let liveStream: MediaStream | null = null;
+const streamListeners = new Set<StreamListener>();
+
+export function publishLiveStream(s: MediaStream | null) {
+  liveStream = s;
+  for (const l of streamListeners) l(s);
+}
+
+export function subscribeLiveStream(l: StreamListener): () => void {
+  streamListeners.add(l);
+  l(liveStream);
+  return () => streamListeners.delete(l);
 }

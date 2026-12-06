@@ -64,7 +64,7 @@ camera ─▶ GestureSource ─▶ GestureEvent ─▶ dispatcher ─▶ binding
 
 - `src/modules/gestures/types.ts` — the event vocabulary and the
   `GestureSource` interface a recogniser implements.
-- `src/modules/gestures/sources/mediapipe.ts` — MediaPipe HandLandmarker
+- `src/modules/gestures/sources/mediapipe.ts` — MediaPipe GestureRecognizer (landmarks + canned gestures)
   (GPU delegate, CPU fallback) driven by `requestVideoFrameCallback`; registered
   in `sources/index.ts`. The WASM runtime and model are served from
   `public/mediapipe/`, which `pnpm install` fills (`scripts/sync-mediapipe.mjs`).

@@ -16,7 +16,7 @@ export const MIN_ZOOM = 0.25;
 export const MAX_ZOOM = 4;
 const clampZoom = (z: number) => Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, +z.toFixed(3)));
 
-type Anchor = { ratio: number; focusY: number; ratioX: number; focusX: number };
+type Anchor = { ratio: number; focusY: number; ratioX: number; focusX: number; keepLeft: boolean };
 
 export function useViewport(opts: {
   tab: Tab;
@@ -34,7 +34,7 @@ export function useViewport(opts: {
   tabRef.current = tab;
 
   const setZoom = useCallback(
-    (next: number, focus?: Point) => {
+    (next: number, focus?: Point, keepLeft = false) => {
       const el = getScroller();
       const z = clampZoom(next);
       if (el) {
@@ -50,6 +50,7 @@ export function useViewport(opts: {
           focusY: fy,
           ratioX: (el.scrollLeft + fx) / Math.max(1, el.scrollWidth),
           focusX: fx,
+          keepLeft,
         };
       }
       updateView(tabRef.current.id, { zoom: z });
@@ -65,7 +66,7 @@ export function useViewport(opts: {
     if (!a || !el) return;
     const apply = () => {
       el.scrollTop = a.ratio * el.scrollHeight - a.focusY;
-      el.scrollLeft = a.ratioX * el.scrollWidth - a.focusX;
+      el.scrollLeft = a.keepLeft ? 0 : a.ratioX * el.scrollWidth - a.focusX;
     };
     apply();
     const r1 = requestAnimationFrame(() => {
@@ -104,10 +105,39 @@ export function useViewport(opts: {
     return () => el.removeEventListener("wheel", onWheel);
   }, [getScroller, setZoom]);
 
+  // Gesture scroll glide: steps arrive at camera rate, so ease toward the
+  // accumulated target every display frame instead of jumping per step.
+  const glide = useRef({ pending: 0, raf: 0 });
+  useEffect(() => () => cancelAnimationFrame(glide.current.raf), []);
+  const glideBy = useCallback(
+    (dy: number) => {
+      const g = glide.current;
+      g.pending += dy;
+      if (g.raf) return;
+      const step = () => {
+        const el = getScroller();
+        if (!el || Math.abs(g.pending) < 0.5) {
+          g.pending = 0;
+          g.raf = 0;
+          return;
+        }
+        const move = g.pending * 0.35;
+        const before = el.scrollTop;
+        el.scrollTop += move;
+        // At the top or bottom edge: drop what cannot be scrolled.
+        g.pending = el.scrollTop === before ? 0 : g.pending - move;
+        g.raf = requestAnimationFrame(step);
+      };
+      g.raf = requestAnimationFrame(step);
+    },
+    [getScroller],
+  );
+
   useCommand("view.scroll", (args) => {
     const el = getScroller();
     if (!el) return false;
     const dy = (args.dy ?? 0) + (args.pages ?? 0) * el.clientHeight;
+    if (args.glide) return void glideBy(dy);
     el.scrollBy({ top: dy, behavior: args.smooth && smooth ? "smooth" : "instant" });
   });
   useCommand("view.scrollTop", () => {
@@ -117,7 +147,7 @@ export function useViewport(opts: {
     const el = getScroller();
     el?.scrollTo({ top: el.scrollHeight, behavior: smooth ? "smooth" : "instant" });
   });
-  useCommand("view.zoom", (args) => setZoom(tabRef.current.view.zoom * args.factor, args.focus));
+  useCommand("view.zoom", (args) => setZoom(tabRef.current.view.zoom * args.factor, args.focus, args.keepLeft));
   useCommand("view.zoomReset", () => setZoom(1));
   useCommand("view.zoomFit", () => {
     const el = getScroller();

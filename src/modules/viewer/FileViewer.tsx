@@ -56,7 +56,7 @@ function TextViewer({ tab, path }: { tab: Tab; path: string }) {
 
   if (res.status === "loading") return <Centered spin label="Loading…" />;
   if (res.status === "error") return <Centered label={res.error} />;
-  if (res.data.binary) return <Centered label="Binary file — nothing to show." />;
+  if (res.data.binary) return <Centered label="Binary file" />;
 
   return (
     <div className="flex h-full min-h-0 flex-col">

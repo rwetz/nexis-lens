@@ -47,8 +47,16 @@ export function closeFileMode() {
   travel = 0;
 }
 
+/** Gestures with no file open go straight to the list: enter File mode then. */
+function ensureFileMode(): boolean {
+  if (useGestures.getState().mode === "files") return true;
+  openFileMode();
+  return false;
+}
+
 /** Move by whole rows, or accumulate hand travel (down = later rows). */
 export function moveHighlight({ steps, dy }: { steps?: number; dy?: number }) {
+  if (!ensureFileMode()) return;
   let n = steps ?? 0;
   if (dy) {
     travel += dy;
@@ -61,6 +69,7 @@ export function moveHighlight({ steps, dy }: { steps?: number; dy?: number }) {
 }
 
 export function chooseHighlighted() {
+  if (!ensureFileMode()) return;
   const el = rows()[index];
   if (!el) return;
   const nav = el.dataset.pick === "nav";

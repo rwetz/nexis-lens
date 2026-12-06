@@ -35,6 +35,8 @@ export type GestureConfig = {
   framing: { x: number; y: number; w: number; h: number };
   showHud: boolean;
   showSimulator: boolean;
+  /** Show the camera feed, with tracked hands, at the bottom of the sidebar. */
+  showCameraPreview: boolean;
   /** Developer: draw tracked hands over the app while gesture mode is on. */
   showTrackingOverlay: boolean;
   /** Where hand-tracking inference runs. GPU falls back to CPU if unavailable. */
@@ -59,6 +61,8 @@ type GestureRuntime = {
   labActive: boolean;
   /** What gestures act on: the open file, or the sidebar list (see ./picker.ts). */
   mode: GestureMode;
+  /** A gesture session recording is running (see ./recorder.ts). */
+  recording: { startedAt: number } | null;
 };
 
 export type GestureMode = "focus" | "files";
@@ -74,7 +78,8 @@ export const DEFAULT_GESTURE_CONFIG: GestureConfig = {
   enabled: false,
   requireArming: true,
   armHoldMs: 600,
-  disarmAfterMs: 4000,
+  // 4 s disarmed mid-talk: a recording lost 10 s of scrolling after a pause.
+  disarmAfterMs: 10000,
   minConfidence: 0.6,
   cooldownMs: 450,
   scrollGain: 1.4,
@@ -87,6 +92,7 @@ export const DEFAULT_GESTURE_CONFIG: GestureConfig = {
   framing: { x: 0.1, y: 0.05, w: 0.8, h: 0.9 },
   showHud: true,
   showSimulator: false,
+  showCameraPreview: true,
   showTrackingOverlay: false,
   delegate: "GPU",
 };
@@ -101,15 +107,25 @@ export const useGestures = create<GestureState>()(
       feedback: null,
       labActive: false,
       mode: "focus",
+      recording: null,
       setConfig: (patch) => set(patch),
       resetConfig: () => set(DEFAULT_GESTURE_CONFIG),
       setRuntime: (patch) => set(patch),
     }),
     {
       name: "lens-gestures",
-      version: 1,
+      version: 3,
+      // v1 stored `enabled`; drop it so an old "on" does not carry over.
+      // v3 raised the auto-disarm default from 4 s to 10 s.
+      migrate: (persisted, version) => {
+        const { enabled: _e, ...rest } = (persisted ?? {}) as Partial<GestureConfig>;
+        if (version < 3 && (rest.disarmAfterMs ?? 0) < 10000) rest.disarmAfterMs = 10000;
+        return rest as GestureState;
+      },
+      // `enabled` is not persisted: gesture mode starts off every launch, so
+      // the camera only comes on when asked for.
       partialize: (s) => {
-        const { status: _s, statusDetail: _d, armed: _a, stats: _t, feedback: _f, labActive: _l, mode: _m, setConfig: _1, resetConfig: _2, setRuntime: _3, ...config } = s;
+        const { enabled: _e, status: _s, statusDetail: _d, armed: _a, stats: _t, feedback: _f, labActive: _l, mode: _m, recording: _r, setConfig: _1, resetConfig: _2, setRuntime: _3, ...config } = s;
         return config;
       },
     },

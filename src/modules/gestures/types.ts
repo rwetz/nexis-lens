@@ -40,14 +40,21 @@ export type GestureEvent = Meta &
     | { type: "point"; at: Point }
     /** Discrete: pinch-click or dwell on the pointed item. */
     | { type: "select" }
-    /** Continuous: thumb and index held together while the hand moves. Deltas as palm-move. */
-    | { type: "pinch-drag"; dx: number; dy: number }
+    /** Continuous: thumb and index held together while the hand moves. Deltas as palm-move;
+     *  `stroke` changes each time a new pinch starts. */
+    | { type: "pinch-drag"; dx: number; dy: number; stroke: number }
     /** Continuous: both hands pinched; distance between the pinches since the last event (>1 = apart). */
     | { type: "two-hand-pinch"; scale: number; center: Point }
     /** Discrete: both open palms held still — leave or return to the focused file. */
     | { type: "both-palms" }
     /** Discrete: an open hand closes into a fist — take the highlighted item. */
     | { type: "grab" }
+    /** Discrete: index and middle finger up (✌), held briefly. */
+    | { type: "peace" }
+    /** Discrete: fist with the thumb pointing up (👍), held briefly. */
+    | { type: "thumbs-up" }
+    /** Discrete: fist with the thumb pointing down (👎), held briefly. */
+    | { type: "thumbs-down" }
   );
 
 export type GestureType = GestureEvent["type"];
@@ -61,6 +68,9 @@ export const DISCRETE: ReadonlySet<GestureType> = new Set([
   "select",
   "both-palms",
   "grab",
+  "peace",
+  "thumbs-up",
+  "thumbs-down",
 ]);
 
 /** What the recogniser reports about itself every frame (or every N frames). */

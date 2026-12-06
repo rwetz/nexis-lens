@@ -117,7 +117,7 @@ export function GestureLab() {
         if (!alive || !v) return;
         v.srcObject = stream;
         await v.play();
-        const loaded = await pipeline.start(v, g.delegate, { onFrame });
+        const loaded = await pipeline.start(v, g.delegate, { onFrame, idleThrottle: false });
         if (alive) setInfo({ delegate: loaded.delegate, loadMs: loaded.loadMs, size: `${v.videoWidth}×${v.videoHeight}` });
       } catch (e) {
         if (alive) {
@@ -240,7 +240,7 @@ export function GestureLab() {
 
   return (
     <>
-      <SectionTitle description="Developer bench for hand tracking. Runs the real camera → MediaPipe → recogniser pipeline, draws what it recognises, and measures it against the frame budget. Gesture mode pauses while this runs.">
+      <SectionTitle>
         Gesture lab
       </SectionTitle>
 
@@ -338,7 +338,6 @@ export function GestureLab() {
         <div className="rounded-xl border border-border/70 p-3">
           <div className="mb-2 text-xs text-muted-foreground">Event log</div>
           <ol className="h-24 space-y-0.5 overflow-hidden font-mono text-xs">
-            {log.length === 0 && <li className="text-muted-foreground">Discrete gestures appear here.</li>}
             {log.map((e) => (
               <li key={e.key} className="truncate">{e.text}</li>
             ))}
@@ -497,7 +496,7 @@ function toMarkdown(r: RunResult): string {
 
 function loadErrorText(e: unknown): string {
   const text = cameraErrorText(e);
-  if (/hand_landmarker|\.task|wasm|404|fetch/i.test(text)) {
+  if (/gesture_recognizer|\.task|wasm|404|fetch/i.test(text)) {
     return `Could not load the hand-tracking model (${text}). Run pnpm install to fetch it into public/mediapipe.`;
   }
   return text;

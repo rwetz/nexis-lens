@@ -3,8 +3,8 @@
 // ║  Ryan Wetzstein · 2026               ║
 // ╚══════════════════════════════════════╝
 
-import { MotionConfig } from "motion/react";
-import { ResizeHandles, ThemeProvider } from "@nexis/design";
+import { domAnimation, LazyMotion, MotionConfig } from "motion/react";
+import { GlassBackdrop, ResizeHandles, ThemeProvider } from "@nexis/design";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { useKeybindings } from "@/modules/commands/keymap";
@@ -32,7 +32,10 @@ function Shell() {
   const presenting = useUi((s) => s.presenting);
 
   return (
-    <div className="flex h-full flex-col">
+    // data-app-shell + GlassBackdrop: window glass (design R6.10). The chrome
+    // turns to glass over the backdrop; documents keep an opaque ground (Stage).
+    <div data-app-shell className="relative flex h-full flex-col bg-background text-foreground">
+      <GlassBackdrop />
       {!presenting && <TitleBar />}
       <div className="flex min-h-0 flex-1">
         {workspace && sidebarOpen && <Sidebar />}
@@ -61,14 +64,20 @@ function Shell() {
 
 export default function App() {
   return (
-    <ThemeProvider defaultMode="system">
-      <MotionConfig reducedMotion="user" transition={{ duration: 0.2 }}>
-        <TooltipProvider>
-          <Shell />
-          <Toaster position="top-right" />
-          <ResizeHandles />
-        </TooltipProvider>
-      </MotionConfig>
+    // Window glass on by default; Settings → Appearance turns it off or changes it.
+    <ThemeProvider defaultMode="system" defaultGlassChrome="regular">
+      {/* The package animates with `m` components, which need LazyMotion's
+          features (design SCAFFOLDING.md); without it every gliding pill freezes.
+          Not strict: Lens's own pieces still use motion.* */}
+      <LazyMotion features={domAnimation}>
+        <MotionConfig reducedMotion="user" transition={{ duration: 0.2 }}>
+          <TooltipProvider>
+            <Shell />
+            <Toaster position="top-right" />
+            <ResizeHandles />
+          </TooltipProvider>
+        </MotionConfig>
+      </LazyMotion>
     </ThemeProvider>
   );
 }

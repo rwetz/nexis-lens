@@ -93,7 +93,7 @@ export function Overview() {
           </div>
 
           {tabs.length === 0 ? (
-            <div className="grid flex-1 place-items-center text-sm text-muted-foreground">Nothing open yet.</div>
+            <div className="grid flex-1 place-items-center text-sm text-muted-foreground">Nothing open</div>
           ) : (
             <div
               ref={grid}

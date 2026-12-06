@@ -12,6 +12,7 @@ import {
 import { IS_MAC, WindowControls } from "@nexis/design";
 import { AppLogo } from "@/components/AppLogo";
 import { cn } from "@/lib/utils";
+import { GestureIndicator } from "@/modules/gestures/GestureIndicator";
 import { useGestures } from "@/modules/gestures/store";
 import { ToolButton } from "@/modules/viewer/ViewerToolbar";
 import { useWorkspace } from "@/modules/workspace/store";
@@ -26,6 +27,7 @@ export function TitleBar() {
 
   return (
     <header
+      data-slot="title-bar"
       data-tauri-drag-region
       className={cn(
         "flex h-10 shrink-0 select-none items-center gap-2 border-b border-border/60 bg-card pr-1",
@@ -52,6 +54,7 @@ export function TitleBar() {
       <div data-tauri-drag-region className="h-full flex-1" />
 
       <div className="flex items-center gap-0.5">
+        <GestureIndicator />
         <ToolButton command="sidebar.toggle" active={sidebarOpen}>
           <HugeiconsIcon icon={SidebarLeftIcon} size={15} />
         </ToolButton>

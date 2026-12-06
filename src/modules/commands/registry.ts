@@ -15,9 +15,11 @@ export type Point = { x: number; y: number };
 
 export interface CommandArgs {
   /** Scroll the active view. `dy` in px, or `pages` as a fraction of the viewport. */
-  "view.scroll": { dy?: number; pages?: number; smooth?: boolean };
+  /** `glide`: ease toward the target over a few frames (gesture input arrives at camera rate, ~25 Hz). */
+  "view.scroll": { dy?: number; pages?: number; smooth?: boolean; glide?: boolean };
   /** Multiply the zoom level. `focus` is a viewport point (0..1) to zoom around. */
-  "view.zoom": { factor: number; focus?: Point };
+  /** `keepLeft`: pin the horizontal scroll to the left edge (gestures cannot scroll sideways). */
+  "view.zoom": { factor: number; focus?: Point; keepLeft?: boolean };
   "view.zoomReset": void;
   /** Zoom out until the whole document fits — the "overview of the file". */
   "view.zoomFit": void;
@@ -43,6 +45,8 @@ export interface CommandArgs {
   "sidebar.toggle": void;
   "settings.open": void;
   "gestures.toggle": void;
+  /** Start or stop a gesture session recording (raw tracking + decisions) for tuning. */
+  "gestures.record": void;
   "present.toggle": void;
   /** Gesture File mode: hand the gestures to the sidebar list. */
   "picker.open": void;
@@ -96,6 +100,7 @@ export const COMMAND_TITLES: Record<CommandId, string> = {
   "sidebar.toggle": "Toggle sidebar",
   "settings.open": "Settings",
   "gestures.toggle": "Toggle gesture mode",
+  "gestures.record": "Record gesture session",
   "present.toggle": "Presentation mode",
   "picker.open": "File mode",
   "picker.move": "Move highlight",

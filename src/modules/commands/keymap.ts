@@ -21,6 +21,7 @@ type Binding = {
 
 const overviewOpen = () => useUi.getState().overviewOpen;
 const notOverview = () => !useUi.getState().overviewOpen;
+const presentingOnly = () => useUi.getState().presenting && !useUi.getState().overviewOpen;
 const noModal = () => !useUi.getState().settingsOpen;
 
 export const KEYMAP: Binding[] = [
@@ -52,7 +53,10 @@ export const KEYMAP: Binding[] = [
   { keys: "ArrowDown", command: "overview.move", args: { dx: 0, dy: 1 }, when: overviewOpen, listed: false },
   { keys: "Enter", command: "overview.select", when: overviewOpen, listed: false },
   { keys: "Mod+Shift+G", command: "gestures.toggle" },
+  { keys: "Mod+Shift+R", command: "gestures.record" },
   { keys: "F5", command: "present.toggle" },
+  // The title bar (and its button) is hidden while presenting; Esc is the way out.
+  { keys: "Escape", command: "present.toggle", when: presentingOnly, listed: false },
 ];
 
 function chordOf(e: KeyboardEvent): string {

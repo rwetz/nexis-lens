@@ -14,7 +14,6 @@ import { spring } from "@nexis/design";
 import { cn } from "@/lib/utils";
 import { COMMAND_TITLES } from "@/modules/commands/registry";
 import { useUi } from "@/modules/shell/uiStore";
-import { useActiveTab } from "@/modules/tabs/store";
 import { useGestures } from "./store";
 import type { GestureType, TrackingStatus } from "./types";
 
@@ -33,6 +32,9 @@ export const GESTURE_LABELS: Record<GestureType, string> = {
   "two-hand-pinch": "Zoom",
   "both-palms": "Both palms",
   grab: "Grab",
+  peace: "Peace",
+  "thumbs-up": "Thumbs up",
+  "thumbs-down": "Thumbs down",
 };
 
 const STATUS_TEXT: Record<TrackingStatus, string> = {
@@ -62,11 +64,7 @@ export function GestureHud() {
   const lowLight = enabled && (status === "low-confidence" || status === "no-hand");
   const mode = useGestures((s) => s.mode);
   const armed = useGestures((s) => s.armed || !s.requireArming);
-  const tab = useActiveTab();
-  const modeText =
-    mode === "files"
-      ? "File mode · pinch-drag to browse · close your hand to open · both palms to go back"
-      : `Focus: ${tab?.title ?? "no file"} · both palms for files`;
+  const modeText = mode === "files" ? "File mode" : "Armed";
 
   return (
     <div className="pointer-events-none absolute inset-x-0 bottom-8 z-40 flex flex-col items-center gap-2">
@@ -117,9 +115,7 @@ export function GestureHud() {
             className="flex items-center gap-2 rounded-full border border-border/70 bg-popover/90 px-3 py-1 text-xs text-muted-foreground shadow-sm backdrop-blur"
           >
             <HugeiconsIcon icon={Alert02Icon} size={13} />
-            {status === "no-hand"
-              ? "Hand not in frame — keyboard and mouse still work"
-              : "Tracking is unsure — try more light or step closer"}
+            {status === "no-hand" ? "Hand not in frame" : "Low confidence"}
           </motion.div>
         )}
       </AnimatePresence>
@@ -127,9 +123,13 @@ export function GestureHud() {
   );
 }
 
-/** Brand ring around the stage while armed. */
+/** Brand ring around the stage while armed — only when the stage is what
+ * gestures act on: not in File mode (the sidebar is highlighted instead), and
+ * not while two hands are up (a two-hand gesture is being formed). */
 export function ArmedRing() {
-  const on = useGestures((s) => s.enabled && s.requireArming && s.armed);
+  const on = useGestures(
+    (s) => s.enabled && s.requireArming && s.armed && s.mode === "focus" && (s.stats?.hands ?? 0) < 2,
+  );
   return (
     <AnimatePresence>
       {on && (

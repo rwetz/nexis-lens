@@ -9,6 +9,10 @@ export const POSE_LABELS: Record<HandPose, string> = {
   fist: "Fist",
   point: "Point",
   pinch: "Pinch",
+  peace: "Peace",
+  "thumbs-up": "Thumbs up",
+  "thumbs-down": "Thumbs down",
+  love: "🤟",
   other: "—",
 };
 
@@ -26,6 +30,10 @@ export function readPalette(el: Element = document.documentElement): Palette {
       fist: "oklch(0.78 0.16 75)",
       point: "oklch(0.72 0.13 230)",
       pinch: "oklch(0.7 0.17 300)",
+      peace: "oklch(0.75 0.15 160)",
+      "thumbs-up": "oklch(0.8 0.15 130)",
+      "thumbs-down": "oklch(0.7 0.16 25)",
+      love: brand,
       other: "oklch(0.75 0 0)",
     },
     text: "#fff",

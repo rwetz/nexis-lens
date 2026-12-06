@@ -11,10 +11,27 @@ import {
   Hold04Icon,
   TextIcon,
 } from "@hugeicons/core-free-icons";
-import { BUILTIN_THEMES, InterfaceSizeControl, useTheme } from "@nexis/design";
+import {
+  BUILTIN_THEMES,
+  GlassScope,
+  GlassTintControl,
+  InterfaceSizeControl,
+  useTheme,
+} from "@nexis/design";
 import { cn } from "@/lib/utils";
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
@@ -28,7 +45,11 @@ import { CameraCalibration } from "./CameraCalibration";
 import { GestureLab } from "./GestureLab";
 import { useSettings } from "./store";
 
-const SECTIONS: { id: SettingsSection; label: string; icon: typeof TextIcon }[] = [
+const SECTIONS: {
+  id: SettingsSection;
+  label: string;
+  icon: typeof TextIcon;
+}[] = [
   { id: "appearance", label: "Appearance", icon: PaintBoardIcon },
   { id: "viewer", label: "Viewer", icon: TextIcon },
   { id: "gestures", label: "Gestures", icon: Hold04Icon },
@@ -43,46 +64,67 @@ export function SettingsDialog() {
   const section = useUi((s) => s.settingsSection);
   const setSection = useUi((s) => s.setSettingsSection);
 
+  // Settings is a long form: an ordinary dialog even with window glass on
+  // (design R6.17). The glass dialog is a fixed 28rem card, too narrow for
+  // the section list beside the page.
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogContent className="flex h-[min(640px,calc(100vh-4rem))] gap-0 overflow-hidden rounded-3xl p-0 sm:max-w-3xl">
-        <nav className="flex w-44 shrink-0 flex-col gap-0.5 border-r border-border/60 bg-muted/30 p-3">
-          <DialogTitle className="px-2 pb-3 pt-1 text-sm font-semibold">Settings</DialogTitle>
-          <DialogDescription className="sr-only">Nexis Lens preferences</DialogDescription>
-          {SECTIONS.map((s) => (
-            <button
-              key={s.id}
-              type="button"
-              onClick={() => setSection(s.id)}
-              className={cn(
-                "flex h-8 items-center gap-2 rounded-lg px-2 text-left text-sm transition-colors",
-                section === s.id ? "bg-background text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground",
-              )}
-            >
-              <HugeiconsIcon icon={s.icon} size={15} />
-              {s.label}
-            </button>
-          ))}
-        </nav>
-        <div className="nexis-scrollbar min-w-0 flex-1 overflow-y-auto p-6">
-          {section === "appearance" && <Appearance />}
-          {section === "viewer" && <Viewer />}
-          {section === "gestures" && <Gestures />}
-          {section === "camera" && <CameraCalibration />}
-          {section === "lab" && <GestureLab />}
-          {section === "shortcuts" && <Shortcuts />}
-        </div>
-      </DialogContent>
-    </Dialog>
+    <GlassScope glass={false}>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent className="flex h-[min(640px,calc(100vh-4rem))] gap-0 overflow-hidden rounded-3xl p-0 sm:max-w-3xl">
+          <nav className="flex w-44 shrink-0 flex-col gap-0.5 border-r border-border/60 bg-muted/30 p-3">
+            <DialogTitle className="px-2 pb-3 pt-1 text-sm font-semibold">
+              Settings
+            </DialogTitle>
+            <DialogDescription className="sr-only">
+              Nexis Lens preferences
+            </DialogDescription>
+            {SECTIONS.map((s) => (
+              <button
+                key={s.id}
+                type="button"
+                onClick={() => setSection(s.id)}
+                className={cn(
+                  "flex h-8 items-center gap-2 rounded-lg px-2 text-left text-sm transition-colors",
+                  section === s.id
+                    ? "bg-background text-foreground shadow-xs"
+                    : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                <HugeiconsIcon icon={s.icon} size={15} />
+                {s.label}
+              </button>
+            ))}
+          </nav>
+          <div className="nexis-scrollbar min-w-0 flex-1 overflow-y-auto p-6">
+            {section === "appearance" && <Appearance />}
+            {section === "viewer" && <Viewer />}
+            {section === "gestures" && <Gestures />}
+            {section === "camera" && <CameraCalibration />}
+            {section === "lab" && <GestureLab />}
+            {section === "shortcuts" && <Shortcuts />}
+          </div>
+        </DialogContent>
+      </Dialog>
+    </GlassScope>
   );
 }
 
-export function Field({ label, hint, children }: { label: string; hint?: ReactNode; children: ReactNode }) {
+export function Field({
+  label,
+  hint,
+  children,
+}: {
+  label: string;
+  hint?: ReactNode;
+  children: ReactNode;
+}) {
   return (
     <div className="flex items-center justify-between gap-6 border-b border-border/50 py-3 last:border-0">
       <div className="min-w-0">
         <div className="text-sm">{label}</div>
-        {hint && <div className="mt-0.5 text-xs text-muted-foreground">{hint}</div>}
+        {hint && (
+          <div className="mt-0.5 text-xs text-muted-foreground">{hint}</div>
+        )}
       </div>
       <div className="flex shrink-0 items-center gap-3">{children}</div>
     </div>
@@ -110,17 +152,34 @@ export function SliderField({
 }) {
   return (
     <Field label={label} hint={hint}>
-      <Slider className="w-40" min={min} max={max} step={step} value={[value]} onValueChange={([v]) => onChange(v)} />
-      <span className="w-14 text-right font-mono text-xs tabular-nums text-muted-foreground">{format(value)}</span>
+      <Slider
+        className="w-40"
+        min={min}
+        max={max}
+        step={step}
+        value={[value]}
+        onValueChange={([v]) => onChange(v)}
+      />
+      <span className="w-14 text-right font-mono text-xs tabular-nums text-muted-foreground">
+        {format(value)}
+      </span>
     </Field>
   );
 }
 
-export function SectionTitle({ children, description }: { children: ReactNode; description?: ReactNode }) {
+export function SectionTitle({
+  children,
+  description,
+}: {
+  children: ReactNode;
+  description?: ReactNode;
+}) {
   return (
     <div className="mb-3">
       <h2 className="text-base font-semibold tracking-tight">{children}</h2>
-      {description && <p className="mt-1 text-xs text-muted-foreground">{description}</p>}
+      {description && (
+        <p className="mt-1 text-xs text-muted-foreground">{description}</p>
+      )}
     </div>
   );
 }
@@ -159,6 +218,10 @@ function Appearance() {
         <div className="text-sm">Interface size</div>
         <InterfaceSizeControl />
       </div>
+      <div className="flex flex-col gap-2 py-3">
+        <div className="text-sm">Glass</div>
+        <GlassTintControl />
+      </div>
     </>
   );
 }
@@ -170,7 +233,6 @@ function Viewer() {
       <SectionTitle>Viewer</SectionTitle>
       <SliderField
         label="Base font size"
-        hint="Per-tab zoom multiplies this."
         value={s.fontSize}
         min={11}
         max={22}
@@ -179,13 +241,22 @@ function Viewer() {
         onChange={(fontSize) => s.set({ fontSize })}
       />
       <Field label="Line numbers">
-        <Switch checked={s.lineNumbers} onCheckedChange={(lineNumbers) => s.set({ lineNumbers })} />
+        <Switch
+          checked={s.lineNumbers}
+          onCheckedChange={(lineNumbers) => s.set({ lineNumbers })}
+        />
       </Field>
       <Field label="Wrap long lines">
-        <Switch checked={s.lineWrap} onCheckedChange={(lineWrap) => s.set({ lineWrap })} />
+        <Switch
+          checked={s.lineWrap}
+          onCheckedChange={(lineWrap) => s.set({ lineWrap })}
+        />
       </Field>
-      <Field label="Smooth scrolling" hint="Animate hunk and page jumps.">
-        <Switch checked={s.smoothScroll} onCheckedChange={(smoothScroll) => s.set({ smoothScroll })} />
+      <Field label="Smooth scrolling">
+        <Switch
+          checked={s.smoothScroll}
+          onCheckedChange={(smoothScroll) => s.set({ smoothScroll })}
+        />
       </Field>
       <Field label="Default diff layout">
         <Segmented
@@ -225,20 +296,39 @@ function Gestures() {
   const set = g.setConfig;
   return (
     <>
-      <SectionTitle description="Gestures are a layer on top of keyboard and mouse, which always keep working. Use them for navigation when you step away from the desk.">
-        Gestures
-      </SectionTitle>
-      <Field label="Gesture mode" hint={g.statusDetail ?? `Shortcut ${formatKeys("Mod+Shift+G")}`}>
-        <Switch checked={g.enabled} onCheckedChange={(enabled) => set({ enabled })} />
+      <SectionTitle>Gestures</SectionTitle>
+      <Field label="Gesture mode" hint={g.statusDetail}>
+        <Switch
+          checked={g.enabled}
+          onCheckedChange={(enabled) => set({ enabled })}
+        />
       </Field>
-      <Field label="Require arming" hint="Hold an open palm still before command gestures act — filters out talking with your hands.">
-        <Switch checked={g.requireArming} onCheckedChange={(requireArming) => set({ requireArming })} />
+      <Field label="Require arming">
+        <Switch
+          checked={g.requireArming}
+          onCheckedChange={(requireArming) => set({ requireArming })}
+        />
       </Field>
-      <SliderField label="Arming hold" value={g.armHoldMs} min={200} max={1500} step={50} format={(v) => `${v}ms`} onChange={(armHoldMs) => set({ armHoldMs })} />
-      <SliderField label="Auto-disarm after" value={g.disarmAfterMs} min={1000} max={15000} step={500} format={(v) => `${(v / 1000).toFixed(1)}s`} onChange={(disarmAfterMs) => set({ disarmAfterMs })} />
+      <SliderField
+        label="Arming hold"
+        value={g.armHoldMs}
+        min={200}
+        max={1500}
+        step={50}
+        format={(v) => `${v}ms`}
+        onChange={(armHoldMs) => set({ armHoldMs })}
+      />
+      <SliderField
+        label="Auto-disarm after"
+        value={g.disarmAfterMs}
+        min={1000}
+        max={15000}
+        step={500}
+        format={(v) => `${(v / 1000).toFixed(1)}s`}
+        onChange={(disarmAfterMs) => set({ disarmAfterMs })}
+      />
       <SliderField
         label="Confidence floor"
-        hint="Lower lets more through in poor light; higher is stricter."
         value={g.minConfidence}
         min={0.2}
         max={0.95}
@@ -246,18 +336,67 @@ function Gestures() {
         format={(v) => v.toFixed(2)}
         onChange={(minConfidence) => set({ minConfidence })}
       />
-      <SliderField label="Gesture cooldown" value={g.cooldownMs} min={100} max={1500} step={50} format={(v) => `${v}ms`} onChange={(cooldownMs) => set({ cooldownMs })} />
-      <SliderField label="Scroll sensitivity" value={g.scrollGain} min={0.3} max={4} step={0.1} format={(v) => `${v.toFixed(1)}×`} onChange={(scrollGain) => set({ scrollGain })} />
-      <SliderField label="Pinch sensitivity" value={g.pinchGain} min={0.3} max={3} step={0.1} format={(v) => `${v.toFixed(1)}×`} onChange={(pinchGain) => set({ pinchGain })} />
-      <SliderField label="Minimum swipe speed" value={g.swipeMinVelocity} min={0.3} max={4} step={0.1} format={(v) => v.toFixed(1)} onChange={(swipeMinVelocity) => set({ swipeMinVelocity })} />
-      <Field label="On-screen feedback" hint="Show what each gesture did, large enough to read from across a room.">
-        <Switch checked={g.showHud} onCheckedChange={(showHud) => set({ showHud })} />
+      <SliderField
+        label="Gesture cooldown"
+        value={g.cooldownMs}
+        min={100}
+        max={1500}
+        step={50}
+        format={(v) => `${v}ms`}
+        onChange={(cooldownMs) => set({ cooldownMs })}
+      />
+      <SliderField
+        label="Scroll sensitivity"
+        value={g.scrollGain}
+        min={0.3}
+        max={4}
+        step={0.1}
+        format={(v) => `${v.toFixed(1)}×`}
+        onChange={(scrollGain) => set({ scrollGain })}
+      />
+      <SliderField
+        label="Pinch sensitivity"
+        value={g.pinchGain}
+        min={0.3}
+        max={3}
+        step={0.1}
+        format={(v) => `${v.toFixed(1)}×`}
+        onChange={(pinchGain) => set({ pinchGain })}
+      />
+      <SliderField
+        label="Minimum swipe speed"
+        value={g.swipeMinVelocity}
+        min={0.3}
+        max={4}
+        step={0.1}
+        format={(v) => v.toFixed(1)}
+        onChange={(swipeMinVelocity) => set({ swipeMinVelocity })}
+      />
+      <Field label="On-screen feedback">
+        <Switch
+          checked={g.showHud}
+          onCheckedChange={(showHud) => set({ showHud })}
+        />
       </Field>
-      <Field label="Gesture simulator" hint="Developer panel that fires synthetic gestures through the real dispatcher.">
-        <Switch checked={g.showSimulator} onCheckedChange={(showSimulator) => set({ showSimulator })} />
+      <Field label="Gesture simulator">
+        <Switch
+          checked={g.showSimulator}
+          onCheckedChange={(showSimulator) => set({ showSimulator })}
+        />
       </Field>
-      <Field label="Tracking overlay" hint="Developer: draw tracked hands and their recognised pose over the app, mapped through the tracking area.">
-        <Switch checked={g.showTrackingOverlay} onCheckedChange={(showTrackingOverlay) => set({ showTrackingOverlay })} />
+      <Field label="Camera preview">
+        <Switch
+          checked={g.showCameraPreview}
+          onCheckedChange={(showCameraPreview) => set({ showCameraPreview })}
+        />
+      </Field>
+      <Field label="Tracking overlay">
+        <Switch
+          checked={g.showTrackingOverlay}
+          onCheckedChange={(showTrackingOverlay) =>
+            set({ showTrackingOverlay })
+          }
+        />
       </Field>
 
       <h3 className="mb-2 mt-6 text-sm font-semibold">Bindings</h3>
@@ -274,8 +413,24 @@ function Gestures() {
             {GESTURE_BINDINGS.map((b, i) => (
               <tr key={i} className="border-t border-border/50">
                 <td className="px-3 py-1.5">{b.label}</td>
-                <td className="px-3 py-1.5 text-muted-foreground">{b.contexts.map((c) => CONTEXT_LABELS[c]).join(", ")}</td>
-                <td className="px-3 py-1.5">{COMMAND_TITLES[b.resolve({ type: b.type, confidence: 1, timestamp: 0, ...SAMPLE } as never, DEFAULT_GESTURE_CONFIG).command]}</td>
+                <td className="px-3 py-1.5 text-muted-foreground">
+                  {b.contexts.map((c) => CONTEXT_LABELS[c]).join(", ")}
+                </td>
+                <td className="px-3 py-1.5">
+                  {
+                    COMMAND_TITLES[
+                      b.resolve(
+                        {
+                          type: b.type,
+                          confidence: 1,
+                          timestamp: 0,
+                          ...SAMPLE,
+                        } as never,
+                        DEFAULT_GESTURE_CONFIG,
+                      ).command
+                    ]
+                  }
+                </td>
               </tr>
             ))}
           </tbody>
@@ -291,17 +446,30 @@ function Gestures() {
 }
 
 /** Placeholder payload so a binding can be resolved just to read its command. */
-const SAMPLE = { dx: 0, dy: 0, scale: 1, center: { x: 0.5, y: 0.5 }, at: { x: 0.5, y: 0.5 }, direction: "left", velocity: 0 };
+const SAMPLE = {
+  dx: 0,
+  dy: 0,
+  scale: 1,
+  center: { x: 0.5, y: 0.5 },
+  at: { x: 0.5, y: 0.5 },
+  direction: "left",
+  velocity: 0,
+};
 
 function Shortcuts() {
   return (
     <>
-      <SectionTitle description="Every shortcut fires the same command a gesture or toolbar button does.">Keyboard shortcuts</SectionTitle>
+      <SectionTitle>Keyboard shortcuts</SectionTitle>
       <div className="overflow-hidden rounded-xl border border-border/70">
         {KEYMAP.filter((k) => k.listed !== false).map((k) => (
-          <div key={k.keys} className="flex items-center justify-between border-b border-border/50 px-3 py-2 text-sm last:border-0">
+          <div
+            key={k.keys}
+            className="flex items-center justify-between border-b border-border/50 px-3 py-2 text-sm last:border-0"
+          >
             <span>{COMMAND_TITLES[k.command]}</span>
-            <kbd className="rounded-md border border-border bg-muted px-1.5 py-0.5 font-mono text-xs">{formatKeys(k.keys)}</kbd>
+            <kbd className="rounded-md border border-border bg-muted px-1.5 py-0.5 font-mono text-xs">
+              {formatKeys(k.keys)}
+            </kbd>
           </div>
         ))}
       </div>

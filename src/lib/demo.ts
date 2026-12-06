@@ -25,12 +25,13 @@ A small workspace served from memory so the viewer runs in a browser.
 
 | Gesture | Action |
 | --- | --- |
-| Hold an open palm | Arm gestures |
-| Pinch and drag | Scroll |
+| 🤟 or both palms | Arm gestures |
+| Pinch and drag | Scroll (release and pause to reverse) |
 | Pinch with both hands, pull apart | Zoom |
-| Turn the hand over | Raw / preview (markdown) |
+| ✌ Peace sign | Raw / preview (markdown) |
 | Show both palms | File mode: pick another file |
-| Open hand, then close it | Open the highlighted file |
+| Quick pinch or 👍 | Open the highlighted file |
+| 👎 | Back to the file |
 
 \`\`\`ts
 export function clamp(v: number, lo: number, hi: number) {

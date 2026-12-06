@@ -39,7 +39,10 @@ Everything downstream of recognition already exists and is exercised by the gest
   - wrist velocity over a short window → `swipe`
   - `fist`, `palm-flip`, `two-hand-spread`, `point`
 - [x] Report `FrameStats` every frame.
+- [x] Robustness pass: One Euro smoothing on the palm centre (jitter no longer scrolls), two-frame pose confirmation (a one-frame misread no longer resets holds), and hands matched by position rather than MediaPipe's Left/Right label (the label often swaps mid palm-flip).
 - [ ] Profile in Settings → Gesture lab against the 30 fps floor before adding gestures. If needed: drop to 480p, skip frames, or move inference into a worker with `OffscreenCanvas`.
+- [x] Session recorder (camera preview → Rec, or ⌘⇧R): raw landmarks plus recogniser and dispatcher decisions, saved to the app data folder; `scripts/gesture-report.ts` summarises and replays one through the current recogniser.
+- [x] MediaPipe GestureRecognizer: canned labels (fist, open palm, pointing, 👍, 👎, ✌, 🤟) drive the static poses, with geometry as fallback; pinch is measured on 3D world landmarks.
 - [ ] Tune defaults with real people talking with their hands — false positives matter more than misses.
 - [ ] Unit-test the classifiers on recorded landmark sequences so tuning does not regress.
 

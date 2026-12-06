@@ -7,21 +7,29 @@ import { COMMAND_TITLES, type CommandId } from "@/modules/commands/registry";
 import { useActiveTab } from "@/modules/tabs/store";
 import { FileViewer } from "@/modules/viewer/FileViewer";
 import { useSettings } from "@/modules/settings/store";
+import { GlassScope } from "@nexis/design";
+import { cn } from "@/lib/utils";
 
 export function Stage() {
   const tab = useActiveTab();
   const fontSize = useSettings((s) => s.fontSize);
   return (
+    // A document is read at length: it sits on an opaque ground and its
+    // controls stay ordinary even with window glass on (design R6.10, R6.17).
     <div
-      className="relative min-h-0 flex-1"
+      className={cn("relative min-h-0 flex-1", tab && "bg-background")}
       style={{ "--lens-zoom": tab?.view.zoom ?? 1, "--lens-font-size": `${fontSize}px` } as React.CSSProperties}
     >
       {!tab ? (
         <EmptyStage />
-      ) : tab.item.kind === "file" ? (
-        <FileViewer key={tab.id} tab={tab} path={tab.item.path} />
       ) : (
-        <DiffViewer key={tab.id} tab={tab} source={tab.item.source} />
+        <GlassScope glass={false}>
+          {tab.item.kind === "file" ? (
+            <FileViewer key={tab.id} tab={tab} path={tab.item.path} />
+          ) : (
+            <DiffViewer key={tab.id} tab={tab} source={tab.item.source} />
+          )}
+        </GlassScope>
       )}
     </div>
   );
@@ -34,7 +42,6 @@ function EmptyStage() {
     <div className="grid h-full place-items-center p-8">
       <div className="flex max-w-sm flex-col items-center gap-5 text-center">
         <HugeiconsIcon icon={DashboardSquare02Icon} size={28} className="text-muted-foreground/60" />
-        <p className="text-sm text-muted-foreground">Open a file from the sidebar, or a diff from the Changes tab.</p>
         <dl className="grid w-full grid-cols-[1fr_auto] gap-x-6 gap-y-1.5 text-xs">
           {HINTS.map((id) => {
             const b = KEYMAP.find((k) => k.command === id && k.listed !== false);

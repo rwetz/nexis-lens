@@ -22,6 +22,8 @@ export default defineConfig(() => ({
       process.env.TAURI_ENV_PLATFORM === "windows" ? "chrome120" : "es2022",
     chunkSizeWarningLimit: 1500,
   },
+  // The hand-tracking worker is a module worker (see tracker.worker.ts).
+  worker: { format: "es" as const },
   clearScreen: false,
   server: {
     port: 1420,

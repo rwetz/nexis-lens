@@ -23,7 +23,7 @@ export function StatusBar() {
   }
 
   return (
-    <footer className="flex h-6 shrink-0 select-none items-stretch border-t border-border/60 bg-card text-[11px] text-muted-foreground">
+    <footer data-slot="status-bar" className="flex h-6 shrink-0 select-none items-stretch border-t border-border/60 bg-card text-[11px] text-muted-foreground">
       {repo?.branch && (
         <span className="flex items-center gap-1 px-3 font-mono">
           <HugeiconsIcon icon={GitBranchIcon} size={11} />

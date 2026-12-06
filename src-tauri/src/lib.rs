@@ -10,6 +10,7 @@
 pub mod docs;
 pub mod fs;
 pub mod git;
+pub mod recordings;
 
 #[cfg(target_os = "linux")]
 fn is_nvidia() -> bool {
@@ -49,6 +50,7 @@ pub fn run() {
             git::git_diff,
             git::git_log,
             git::git_show,
+            recordings::save_gesture_recording,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Nexis Lens");

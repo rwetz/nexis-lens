@@ -26,7 +26,7 @@ Nexis (Frosted Glass). Styled with `@nexis/design`, shadcn/ui and a few React Bi
 |---|---|
 | `src/` | React app |
 | `src-tauri/` | Tauri shell (Rust) |
-| `scripts/` | Asset and MediaPipe sync |
+| `scripts/` | Asset and MediaPipe sync; `gen-samples.py` rebuilds the demo files in `../nexis-lens-samples/` (its own private git repo, so the Changes panel has history); `node scripts/gesture-report.ts [file]` summarises and replays a gesture recording |
 | `ROADMAP.md` | What is next |
 | `docs/` | Notes |
 

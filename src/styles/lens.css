@@ -254,3 +254,15 @@ tr.lens-line-del .lens-ln {
   box-shadow: inset 0 0 0 1.5px var(--brand);
   background: color-mix(in oklch, var(--brand) 12%, transparent);
 }
+
+/* Gesture-mode indicator in the title bar. */
+@keyframes lens-blink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.2; }
+}
+.lens-blink { animation: lens-blink 1.4s ease-in-out infinite; }
+.lens-blink-fast { animation-duration: 0.6s; }
+.lens-armed-glow { box-shadow: 0 0 0 3px color-mix(in oklch, var(--brand) 25%, transparent); }
+@media (prefers-reduced-motion: reduce) {
+  .lens-blink { animation: none; }
+}

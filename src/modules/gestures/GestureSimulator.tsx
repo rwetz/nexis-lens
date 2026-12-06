@@ -63,8 +63,8 @@ export function GestureSimulator() {
             <Btn onClick={() => emit({ type: "disarm" })}>Disarm</Btn>
           </Row>
           <Row label="Drag">
-            <Btn onClick={() => burst(() => ({ type: "pinch-drag", dx: 0, dy: -0.012 }))}>Raise</Btn>
-            <Btn onClick={() => burst(() => ({ type: "pinch-drag", dx: 0, dy: 0.012 }))}>Lower</Btn>
+            <Btn onClick={() => { const stroke = Date.now(); burst(() => ({ type: "pinch-drag", dx: 0, dy: -0.012, stroke })); }}>Raise</Btn>
+            <Btn onClick={() => { const stroke = Date.now(); burst(() => ({ type: "pinch-drag", dx: 0, dy: 0.012, stroke })); }}>Lower</Btn>
           </Row>
           <Row label="Zoom">
             <Btn onClick={() => burst(() => ({ type: "two-hand-pinch", scale: 1.025, center: { x: 0.5, y: 0.4 } }))}>Apart</Btn>

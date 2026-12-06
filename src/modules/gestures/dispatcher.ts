@@ -41,49 +41,79 @@ export function setArmed(armed: boolean) {
   }
 }
 
+/** What the dispatcher did with one event — recorded by ./recorder.ts. */
+export type DispatchOutcome =
+  | { outcome: "ignored"; reason: "disabled" | "settings-open" | "low-confidence" | "not-armed" | "cooldown" | "slow-swipe" | "no-binding" }
+  | { outcome: "armed" | "disarmed" }
+  | { outcome: "ran"; command: CommandId };
+
+type DispatchListener = (e: GestureEvent, o: DispatchOutcome, context: string | null) => void;
+const dispatchListeners = new Set<DispatchListener>();
+
+export function subscribeDispatch(l: DispatchListener): () => void {
+  dispatchListeners.add(l);
+  return () => dispatchListeners.delete(l);
+}
+
 export function dispatchGesture(e: GestureEvent): void {
+  const o = decide(e);
+  if (dispatchListeners.size) {
+    const ctx = currentContext();
+    for (const l of dispatchListeners) l(e, o, ctx);
+  }
+}
+
+const ignored = (reason: Extract<DispatchOutcome, { outcome: "ignored" }>["reason"]): DispatchOutcome => ({ outcome: "ignored", reason });
+
+function decide(e: GestureEvent): DispatchOutcome {
   const st = useGestures.getState();
-  if (!st.enabled) return;
+  if (!st.enabled) return ignored("disabled");
 
   const discrete = DISCRETE.has(e.type);
 
   // Calibration and settings are deliberately keyboard/mouse-only.
-  if (useUi.getState().settingsOpen) return;
+  if (useUi.getState().settingsOpen) return ignored("settings-open");
 
   if (e.confidence < st.minConfidence) {
     if (st.status !== "low-confidence") st.setRuntime({ status: "low-confidence" });
-    return;
+    return ignored("low-confidence");
   }
   if (st.status === "low-confidence") st.setRuntime({ status: "tracking" });
 
   if (e.type === "arm") {
     if (!st.armed) feedback("arm", null, "Armed");
     setArmed(true);
-    return;
+    return { outcome: "armed" };
   }
   if (e.type === "disarm") {
     setArmed(false);
-    return;
+    return { outcome: "disarmed" };
   }
 
   // Two still open palms are as deliberate as the arming pose, so they arm too.
   if (e.type === "both-palms" && !st.armed) setArmed(true);
   else if (st.requireArming && !st.armed) {
-    if (discrete) feedback(e.type, null, "Not armed — hold an open palm first");
-    return;
+    // Drags too, throttled: a scroll that silently does nothing is the worst case.
+    const t = performance.now();
+    if (discrete || (e.type === "pinch-drag" && t - lastContinuousFeedbackAt > CONTINUOUS_FEEDBACK_MS * 2)) {
+      if (!discrete) lastContinuousFeedbackAt = t;
+      feedback(e.type, null, "Not armed");
+    }
+    return ignored("not-armed");
   }
 
   const now = performance.now();
   if (discrete) {
-    if (now - lastDiscreteAt < st.cooldownMs) return;
+    if (now - lastDiscreteAt < st.cooldownMs) return ignored("cooldown");
     lastDiscreteAt = now;
   }
-  if (e.type === "swipe" && e.velocity < st.swipeMinVelocity) return;
+  if (e.type === "swipe" && e.velocity < st.swipeMinVelocity) return ignored("slow-swipe");
 
   const resolved = resolveGesture(e, currentContext(), st);
   if (!resolved) {
-    if (discrete) feedback(e.type, null, "No action here");
-    return;
+    if (discrete)
+      feedback(e.type, null, "No action");
+    return ignored("no-binding");
   }
 
   (runCommand as (id: CommandId, args: unknown, src: "gesture") => boolean)(
@@ -98,4 +128,5 @@ export function dispatchGesture(e: GestureEvent): void {
     lastContinuousFeedbackAt = now;
     feedback(e.type, resolved.command);
   }
+  return { outcome: "ran", command: resolved.command };
 }

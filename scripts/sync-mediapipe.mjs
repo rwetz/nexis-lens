@@ -1,5 +1,5 @@
-// Copies the MediaPipe WASM runtime into public/ and fetches the hand
-// landmark model once, so hand tracking is served from the app itself — no
+// Copies the MediaPipe WASM runtime into public/ and fetches the gesture
+// recogniser model once (hand landmarker + canned gesture classifier), so hand tracking is served from the app itself — no
 // CDN at runtime, the CSP stays closed and it works offline.
 //
 // Runs on postinstall. The model is checked against a pinned SHA-256.
@@ -20,19 +20,22 @@ const WASM = [
   "vision_wasm_nosimd_internal.wasm",
 ];
 
+// Contains the same hand_landmarker.task as before, plus a 0.5 MB classifier
+// for 7 canned gestures (fist, open palm, pointing up, thumbs up/down,
+// victory, I-love-you).
 const MODEL_URL =
-  "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task";
-const MODEL_SHA256 = "fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1";
+  "https://storage.googleapis.com/mediapipe-models/gesture_recognizer/gesture_recognizer/float16/1/gesture_recognizer.task";
+const MODEL_SHA256 = "97952348cf6a6a4915c2ea1496b4b37ebabc50cbbf80571435643c455f2b0482";
 
 mkdirSync(join(out, "wasm"), { recursive: true });
 for (const f of WASM) copyFileSync(join(wasmSrc, f), join(out, "wasm", f));
 console.log(`mediapipe: wasm -> ${join(out, "wasm")}`);
 
-const modelPath = join(out, "hand_landmarker.task");
+const modelPath = join(out, "gesture_recognizer.task");
 const sha = (buf) => createHash("sha256").update(buf).digest("hex");
 
 if (existsSync(modelPath) && sha(readFileSync(modelPath)) === MODEL_SHA256) {
-  console.log("mediapipe: hand model present");
+  console.log("mediapipe: gesture model present");
 } else {
   console.log(`mediapipe: fetching ${MODEL_URL}`);
   const res = await fetch(MODEL_URL);
@@ -41,5 +44,5 @@ if (existsSync(modelPath) && sha(readFileSync(modelPath)) === MODEL_SHA256) {
   const got = sha(buf);
   if (got !== MODEL_SHA256) throw new Error(`mediapipe: model checksum mismatch (got ${got})`);
   writeFileSync(modelPath, buf);
-  console.log(`mediapipe: hand model -> ${modelPath}`);
+  console.log(`mediapipe: gesture model -> ${modelPath}`);
 }

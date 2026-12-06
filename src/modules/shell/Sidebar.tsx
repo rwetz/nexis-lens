@@ -4,6 +4,7 @@ import { RefreshIcon } from "@hugeicons/core-free-icons";
 import { cn } from "@/lib/utils";
 import { ChangesPanel } from "@/modules/workspace/ChangesPanel";
 import { FileTree } from "@/modules/workspace/FileTree";
+import { CameraPreview } from "@/modules/gestures/CameraPreview";
 import { useGestures } from "@/modules/gestures/store";
 import { useWorkspace } from "@/modules/workspace/store";
 import { ToolButton } from "@/modules/viewer/ViewerToolbar";
@@ -53,6 +54,7 @@ export function Sidebar() {
       <div className="nexis-scrollbar min-h-0 flex-1 overflow-y-auto px-1">
         {tab === "files" ? <FileTree /> : <ChangesPanel />}
       </div>
+      <CameraPreview />
       <div
         onPointerDown={onResizeStart}
         className="absolute inset-y-0 -right-1 z-10 w-2 cursor-col-resize"

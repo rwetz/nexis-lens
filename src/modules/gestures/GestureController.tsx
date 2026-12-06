@@ -1,10 +1,10 @@
 // Owns the camera + recogniser lifecycle while gesture mode is on, and the
 // commands that toggle it. Renders a hidden <video> the recogniser reads.
 import { useEffect, useRef } from "react";
-import { toast } from "sonner";
 import { useCommand } from "@/modules/commands/useCommand";
-import { cameraErrorText, openCamera, stopStream } from "./camera";
+import { cameraErrorText, openCamera, publishLiveStream, stopStream } from "./camera";
 import { dispatchGesture, setArmed } from "./dispatcher";
+import { isRecording, stopRecording, toggleRecording } from "./recorder";
 import { createGestureSource } from "./sources";
 import { useGestures } from "./store";
 
@@ -19,28 +19,27 @@ export function GestureController() {
   const setRuntime = useGestures((s) => s.setRuntime);
 
   useCommand("gestures.toggle", () => {
-    const next = !useGestures.getState().enabled;
-    useGestures.getState().setConfig({ enabled: next });
-    toast(next ? "Gesture mode on" : "Gesture mode off", {
-      description: next ? "Keyboard and mouse keep working as usual." : undefined,
-    });
+    useGestures.getState().setConfig({ enabled: !useGestures.getState().enabled });
   });
+
+  useCommand("gestures.record", toggleRecording);
 
   useEffect(() => {
     if (!enabled) {
+      if (isRecording()) void stopRecording();
       setArmed(false);
       setRuntime({ status: "off", statusDetail: undefined, stats: null });
       return;
     }
     if (labActive) {
-      setRuntime({ status: "starting", statusDetail: "Paused while the Gesture lab is using the camera." });
+      setRuntime({ status: "starting", statusDetail: "Paused for Gesture lab" });
       return;
     }
     const source = createGestureSource();
     if (!source) {
       setRuntime({
         status: "unavailable",
-        statusDetail: "No hand-tracking recogniser is installed yet. Use the gesture simulator to try bindings.",
+        statusDetail: "No recogniser",
       });
       return;
     }
@@ -54,6 +53,7 @@ export function GestureController() {
         if (cancelled || !video.current) return;
         video.current.srcObject = stream;
         await video.current.play();
+        publishLiveStream(stream);
         await source.start({
           video: video.current,
           emit: dispatchGesture,
@@ -72,6 +72,7 @@ export function GestureController() {
     return () => {
       cancelled = true;
       source.stop();
+      publishLiveStream(null);
       stopStream(stream);
       if (video.current) video.current.srcObject = null;
     };

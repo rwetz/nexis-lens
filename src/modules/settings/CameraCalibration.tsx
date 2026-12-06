@@ -69,7 +69,7 @@ export function CameraCalibration() {
 
   return (
     <>
-      <SectionTitle description="Calibrate once per room. Video is processed on this machine and never leaves it.">
+      <SectionTitle>
         Camera & framing
       </SectionTitle>
 
@@ -90,17 +90,17 @@ export function CameraCalibration() {
           </SelectContent>
         </Select>
       </Field>
-      <Field label="Resolution" hint="480p is plenty for hand tracking and cheaper on integrated GPUs.">
+      <Field label="Resolution">
         <Segmented value={g.resolution} onChange={(resolution) => set({ resolution })} options={[{ value: "480p", label: "480p" }, { value: "720p", label: "720p" }]} />
       </Field>
-      <Field label="Target frame rate" hint="30 fps is the floor on 8 GB / integrated-GPU laptops; 45 is the stretch goal.">
+      <Field label="Target frame rate">
         <Segmented
           value={String(g.targetFps) as "30" | "45"}
           onChange={(v) => set({ targetFps: v === "45" ? 45 : 30 })}
           options={[{ value: "30", label: "30 fps" }, { value: "45", label: "45 fps" }]}
         />
       </Field>
-      <Field label="Mirror" hint="Match what you see in a video call.">
+      <Field label="Mirror">
         <Switch checked={g.mirror} onCheckedChange={(mirror) => set({ mirror })} />
       </Field>
 
@@ -129,7 +129,6 @@ export function CameraCalibration() {
         />
 
         <div className="mt-2 flex items-center justify-between text-xs text-muted-foreground">
-          <span>Drag on the preview to set where your hand is tracked.</span>
           {previewing && measuredFps !== null && (
             <span className={cn("font-mono tabular-nums", measuredFps < 30 ? "text-amber-500" : "text-foreground")}>
               {size} · {measuredFps} fps from camera
