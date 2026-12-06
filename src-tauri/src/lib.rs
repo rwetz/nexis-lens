@@ -7,6 +7,7 @@
 // shells out to the git CLI. Everything about presentation, navigation and
 // (later) gesture recognition lives in the webview, where the camera is.
 
+pub mod docs;
 pub mod fs;
 pub mod git;
 
@@ -41,6 +42,8 @@ pub fn run() {
             fs::open_workspace,
             fs::list_dir,
             fs::read_text_file,
+            docs::read_binary_file,
+            docs::convert_to_pdf,
             git::git_repo_info,
             git::git_changes,
             git::git_diff,

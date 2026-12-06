@@ -36,6 +36,14 @@ export const ipc = {
     IN_TAURI ? invoke<DirEntry[]>("list_dir", { path }) : demo.listDir(path),
   readTextFile: (path: string) =>
     IN_TAURI ? invoke<FileContent>("read_text_file", { path }) : demo.readTextFile(path),
+  /** Raw bytes, for the viewers that parse documents in the webview. */
+  readBinaryFile: (path: string) =>
+    IN_TAURI ? invoke<ArrayBuffer>("read_binary_file", { path }) : demo.readBinaryFile(path),
+  /** Convert an office document to PDF with LibreOffice; resolves to the PDF's path. */
+  convertToPdf: (path: string) =>
+    IN_TAURI
+      ? invoke<string>("convert_to_pdf", { path })
+      : Promise.reject("Converting this format needs LibreOffice and the desktop app."),
   repoInfo: (path: string) =>
     IN_TAURI ? invoke<RepoInfo | null>("git_repo_info", { path }) : demo.repoInfo(path),
   changes: (root: string) =>

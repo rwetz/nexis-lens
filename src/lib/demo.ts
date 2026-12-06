@@ -6,6 +6,13 @@ import type { Change, Commit, DiffRequest, DirEntry, FileContent, RepoInfo, Work
 export const DEMO_ROOT = "/demo/lens-demo";
 
 const FILES: Record<string, string> = {
+  "data/frames.csv": `frame,ms,landmarks,gesture,confidence
+1,16.4,21,open-palm,0.92
+2,16.9,21,open-palm,0.94
+3,17.1,21,pinch,0.81
+4,16.2,21,pinch,0.88
+5,18.0,42,two-hand-pinch,0.77
+`,
   "README.md": `# Lens demo
 
 A small workspace served from memory so the viewer runs in a browser.
@@ -147,16 +154,19 @@ const rel = (p: string) => p.replace(DEMO_ROOT, "").replace(/^\//, "");
 export const openWorkspace = (_path: string): Promise<Workspace> =>
   delay({ root: DEMO_ROOT, name: "lens-demo" });
 
+/** Binary demo documents, served from public/demo/ (see readBinaryFile). */
+const DOC_FILES = ["slides/kickoff.pptx", "slides/kickoff.pdf", "slides/notes.docx"];
+
 export function listDir(path: string): Promise<DirEntry[]> {
   const prefix = rel(path);
   const seen = new Map<string, DirEntry>();
-  for (const f of Object.keys(FILES)) {
+  for (const f of [...Object.keys(FILES), ...DOC_FILES]) {
     if (prefix && !f.startsWith(prefix + "/")) continue;
     const rest = prefix ? f.slice(prefix.length + 1) : f;
     const [head, ...tail] = rest.split("/");
     const full = `${DEMO_ROOT}/${prefix ? prefix + "/" : ""}${head}`;
     if (!seen.has(head)) {
-      seen.set(head, { name: head, path: full, isDir: tail.length > 0, size: FILES[f].length });
+      seen.set(head, { name: head, path: full, isDir: tail.length > 0, size: FILES[f]?.length ?? 0 });
     }
   }
   return delay(
@@ -168,6 +178,13 @@ export function readTextFile(path: string): Promise<FileContent> {
   const content = FILES[rel(path)];
   if (content === undefined) return Promise.reject(`${path}: not found`);
   return delay({ path, content, size: content.length, binary: false });
+}
+
+/** Demo documents are served from public/demo/ by the dev server. */
+export async function readBinaryFile(path: string): Promise<ArrayBuffer> {
+  const res = await fetch(`/demo/${rel(path)}`);
+  if (!res.ok || (res.headers.get("content-type") ?? "").includes("text/html")) throw `${path}: not found`;
+  return res.arrayBuffer();
 }
 
 export const repoInfo = (_p: string): Promise<RepoInfo | null> =>

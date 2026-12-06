@@ -85,3 +85,13 @@ export function useDiffText(source: DiffSource, context: number): Resource<strin
         }),
   );
 }
+
+/** A document's raw bytes. Copy before handing them to anything that transfers them (pdf.js does). */
+export function useBinary(path: string | null): Resource<ArrayBuffer> {
+  return useResource(path ? `bin:${path}` : null, () => ipc.readBinaryFile(path!));
+}
+
+/** An office document converted to PDF (LibreOffice); resolves to the PDF's path. */
+export function useConvertedPdf(path: string): Resource<string> {
+  return useResource(`pdf:${path}`, () => ipc.convertToPdf(path));
+}
