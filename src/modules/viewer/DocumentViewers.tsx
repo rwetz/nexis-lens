@@ -197,6 +197,27 @@ function PdfPage({ doc, index, size }: { doc: PDFDocumentProxy; index: number; s
 
 // ── PowerPoint (.pptx) ───────────────────────────────────────────────────
 
+/**
+ * pptx-preview sizes each text box from the slide's stored width and ignores
+ * `wrap="none"`. When the substitute font is a few pixels wider than the one
+ * PowerPoint measured with, a one-line title breaks onto two lines and overlaps
+ * the text below. Keep a paragraph on one line when it misses fitting by a
+ * small margin; paragraphs that genuinely need several lines still wrap.
+ */
+const NEAR_MISS = 1.15;
+
+function unwrapNearMisses(root: HTMLElement) {
+  for (const p of root.querySelectorAll<HTMLElement>(".text-wrapper p")) {
+    const box = p.closest<HTMLElement>(".text-wrapper")?.clientWidth ?? 0;
+    if (!box) continue;
+    const wrapped = p.getBoundingClientRect().height;
+    p.style.whiteSpace = "nowrap";
+    const oneLine = p.getBoundingClientRect().height;
+    // Already a single line, or too long to be a measurement error: leave it.
+    if (oneLine >= wrapped || p.scrollWidth > box * NEAR_MISS) p.style.whiteSpace = "";
+  }
+}
+
 export function PptxViewer({ tab, path }: { tab: Tab; path: string }) {
   const res = useBinary(path);
   const setScroller = useDocScroller(tab, ".pptx-preview-slide-wrapper");
@@ -221,6 +242,7 @@ export function PptxViewer({ tab, path }: { tab: Tab; path: string }) {
         const p = init(el, { width, height: (width * 9) / 16, mode: "list" });
         previewer = p;
         await p.preview(res.data.slice(0));
+        if (!cancelled) unwrapNearMisses(el);
       })
       .catch((e) => !cancelled && setError(String(e?.message ?? e)))
       .finally(() => !cancelled && setRendering(false));
