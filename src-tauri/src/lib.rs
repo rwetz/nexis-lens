@@ -36,6 +36,9 @@ pub fn run() {
 
     tauri::Builder::default()
         .plugin(tauri_plugin_os::init())
+        // Start in the look Nexis Hub shares, if it shares one.
+        // "nexis-design" is ThemeProvider's default storageKey, which Lens uses.
+        .plugin(nexis_family::shared_look("nexis-design"))
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_window_state::Builder::default().build())
