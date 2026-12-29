@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="public/logo.svg" width="128" alt="Nexis Lens logo">
+  <img src="public/logo.svg" width="128" alt="Lens logo: a white heptagram inside a round glass lens held over lines of code, in deep green">
 </p>
 
 <h1 align="center">Nexis Lens</h1>

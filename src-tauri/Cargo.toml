@@ -1,6 +1,6 @@
 [package]
 name = "nexis-lens"
-version = "0.2.0"
+version = "0.3.0"
 description = "Gesture-augmented code, diff and documentation viewer for presenting."
 authors = ["Ryan Wetzstein"]
 license = "Apache-2.0"
@@ -23,6 +23,8 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 # gitignore-aware directory listing for the file tree
 ignore = "0.4"
+# Nexis Hub's shared look (nexis-design docs/FAMILY.md).
+nexis-family = { git = "https://github.com/rwetz/nexis-design", rev = "d3cd6d523efe8117b1bb52615506691b92a6ee28", features = ["tauri"] }
 
 [profile.release]
 codegen-units = 1
